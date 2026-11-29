@@ -1,11 +1,9 @@
 # Story so far...
 Arms connected
 
-ports found
+Calibrated
 
-NOT configured (each motor)
-
-NOT calibrated
+I can teleoperate
 
 # Commands:
 conda activate lerobot
