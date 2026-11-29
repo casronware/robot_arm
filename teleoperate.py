@@ -1,5 +1,6 @@
 #!/usr/bin/python
 
+import sys
 import os
 import time
 from lerobot.robots.so_follower import SO101FollowerConfig, SO101Follower
@@ -53,35 +54,45 @@ def calibrate_arms(leaderConfig: SO101LeaderConfig, followerConfig: SO101Followe
 
     leader.disconnect()
 
-
-def teleoperate(leaderConfig: SO101LeaderConfig, followerConfig: SO101FollowerConfig):
-    # init_visualization("rerun", session_name="teleoperation")
-
+def connect_devices(leaderConfig: SO101LeaderConfig, followerConfig: SO101FollowerConfig):
     robot = SO101Follower(followerConfig)
     teleop_device = SO101Leader(leaderConfig)
     robot.connect()
     teleop_device.connect()
 
+    return teleop_device, robot
+
+def teleoperate_with_camera(leader: SO101Leader, follower: SO101Follower):
+    print("Teleoperating with camera...")
+    init_visualization("rerun", session_name="teleoperation")
+
+    TARGET_HZ = 30
+    TIME_PER_FRAME = 1.0 / TARGET_HZ
+
     while True:
-        print("Running...")
-        action = teleop_device.get_action()
-        robot.send_action(action)
+        start_time = time.perf_counter()
 
-    # TARGET_HZ = 30
-    # TIME_PER_FRAME = 1.0 / TARGET_HZ
+        observation = follower.get_observation()
+        action = leader.get_action()
+        follower.send_action(action)
+        log_visualization_data("rerun", observation=observation, action=action)
 
-    # while True:
-    #     start_time = time.perf_counter()
+        elapsed_time = time.perf_counter() - start_time
+        sleep_time = TIME_PER_FRAME - elapsed_time
+        if sleep_time > 0:
+            time.sleep(sleep_time)
 
-    #     observation = robot.get_observation()
-    #     action = teleop_device.get_action()
-    #     robot.send_action(action)
-    #     log_visualization_data("rerun", observation=observation, action=action)
 
-    #     elapsed_time = time.perf_counter() - start_time
-    #     sleep_time = TIME_PER_FRAME - elapsed_time
-    #     if sleep_time > 0:
-    #         time.sleep(sleep_time)
+def teleoperate(leader: SO101Leader, follower: SO101Follower):
+    print("Teleoperating...")
+
+    while True:
+        try:
+            action = leader.get_action()
+            follower.send_action(action)
+        except KeyboardInterrupt:
+            print("Shutting down...")
+            sys.exit()
 
 
 def main():
@@ -124,7 +135,8 @@ def main():
 
     # init_camera(cameraConfig)
     calibrate_arms(leaderConfig, followerConfig, useCachedCalibration)
-    teleoperate(leaderConfig, followerConfig)
+    leader, follower = connect_devices(leaderConfig, followerConfig)
+    teleoperate(leader, follower)
 
 
 
